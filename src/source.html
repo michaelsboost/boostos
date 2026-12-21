@@ -1,0 +1,630 @@
+<!-- Boost OS: Alpine.js launcher markup. Screen templates share state from boost(). -->
+<main :class="wall+(wall==='solid'?' solid-wall':'')+(lightUI?' light-ui':'')+(prefs.custom?' photo-wall':'')+(wallTextLight?' wall-light':' wall-dark')+' material-'+(prefs.material||'frosted')+(prefs.edgeToEdge?' edge-to-edge':'')" :style="{'--glass':prefs.glass||0.68,'--solid':prefs.solid,'--accent':prefs.accent,'--row':prefs.density+'px','--clock':prefs.clockSize+'px','--motion-x':motionX+'px','--motion-y':motionY+'px','--wallpaper':wallpaperCSS,'--wall-shade':prefs.overlay?prefs.shade:0}" @keydown.escape.window="if(detail)detail=null;else if(editor)editor=null;else if(screen==='tool')closeTool();else if(screen==='tool')closeTool();else screen='home'" class="relative min-h-screen overflow-hidden text-white" x-cloak="" x-data="boost()" x-effect="measureWallpaper(prefs.custom)" x-init="$watch('screen', value => { if(value !== 'tool' &amp;&amp; tool === 'camera') stopCamera() })">
+  <!-- Animated wallpaper layer -->
+  <div :class="[wall, prefs.animateWall!==false?'moving':'still']" :style="{transform:prefs.motion?'translate3d('+motionX+'px,'+motionY+'px,0) scale(1.12)':'none'}" aria-hidden="true" class="live-scene" x-show="!prefs.custom &amp;&amp; wall!=='solid'">
+    <template :key="i" x-for="i in 9">
+      <span :style="{'--i':i, left:((i*37)%94)+'%',top:((i*23)%92)+'%',width:(12+(i*7)%26)+'vmin',height:(12+(i*7)%26)+'vmin',animationDelay:(-i*7)+'s'}"></span>
+    </template>
+  </div>
+  <!-- Custom wallpaper and framing -->
+  <div :style="{'background-image':wallpaperCSS,'background-size':prefs.fit==='repeat'?'auto':prefs.fit==='stretch'?'100% 100%':prefs.fit,'background-repeat':prefs.fit==='repeat'?'repeat':'no-repeat','background-position':prefs.posX+'% '+prefs.posY+'%','transform':'translate('+motionX+'px,'+motionY+'px) scale('+((prefs.zoom/100)*(prefs.motion?1.12:1))+')'}" aria-hidden="true" class="wall-layer" x-show="prefs.custom">
+  </div>
+  <div :style="{opacity:prefs.overlay?prefs.shade:0}" aria-hidden="true" class="wall-overlay">
+  </div>
+  <!-- Launcher shell and persistent navigation -->
+  <div :class="{'orientation-layout':true,'apps-left':prefs.appsSide==='left','player-open':!!playingName}" :data-screen="screen" :data-layout="prefs.layout" :data-desktop="prefs.desktopLayout" :style="{'--split':prefs.splitRatio+'%','--split-ratio':prefs.splitRatio/100,'--weather-size':prefs.weatherSize+'px'}" class="shell">
+    <header class="flex justify-between items-center text-xs opacity-70">
+      <span x-show="prefs.showStatus!==false" x-text="time"></span>
+      <div class="status-actions">
+        <!-- Compact alphabet picker replaces the rail when height is limited. -->
+        <select class="compact-alphabet" aria-label="Jump to application letter" x-show="screen==='apps' &amp;&amp; prefs.appView==='Alphabetical'" :value="screen==='home'?'★':active" @change="choose($event.target.value)">
+          <option value="All">All apps</option>
+          <template x-for="l in letters" :key="l"><option :value="l" x-text="l==='★'?'Favorites':l"></option></template>
+        </select>
+        <button @click="launchTool('weather')" aria-label="Weather" x-show="prefs.weather" x-text="weatherIcon+' '+weatherTemp"></button><button @click="screen='settings'" aria-label="Settings"><svg fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewbox="0 0 24 24" width="22"><path d="m9 3-1 3-3 1-2 4 2 2v3l4 3 3-1 3 1 4-3v-3l2-2-2-4-3-1-1-3z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+      </div>
+    </header>
+    <!-- Desktop glance panel -->
+    <aside class="desktop-glance">
+      <div class="greeting" x-show="prefs.greeting" x-text="'Hello '+day">
+      </div>
+      <div class="clock" x-show="prefs.showClock!==false" x-text="time">
+      </div>
+      <div class="date" x-show="prefs.date" x-text="date">
+      </div>
+      <button @click="launchTool('weather')" class="weather" x-show="prefs.weather" x-text="weatherIcon+' '+weatherTemp+' · '+weatherLabel"></button>
+      <div class="reconnect-message" x-show="prefs.showMessage!==false">
+        <span>BE HERE · BE PRESENT</span>
+        <p>
+          Live simply. Learn deeply. Tread lightly.
+        </p>
+      </div>
+      <div class="ambient-mini" x-show="prefs.showMusic!==false && !playingName">
+        <button @click="openMedia()" class="ambient-label"><i class="fa-solid fa-headphones"></i><span><strong>Listen</strong><small>Music, podcasts & more</small></span></button><button @click="toggleMusic()" aria-label="Play audio" class="plain-icon"><i :class="musicPlaying?'fa-solid fa-pause':'fa-solid fa-play'"></i></button>
+      </div>
+      <div class="reconnect-collections" x-show="prefs.showCollections!==false">
+        <template x-for="n in ['Mindfulness','Sustainable living','Compassionate living','Self-reliance','Nature','Wisdom &amp; learning','Games']">
+          <button @click="showCollection(n)" x-text="n"></button>
+        </template>
+      </div>
+    </aside>
+    <!-- Screen router and scrollable content -->
+    <section :class="{'settings-content':['settings','store','tool','collection','music'].includes(screen),'left-rail':prefs.side==='left','wide-content':screen==='apps'&amp;&amp;prefs.appView!=='Alphabetical'}" @touchcancel="swipe=null" @touchend="swipe=null" @touchstart="swipe=screen==='home'?$event.touches[0].clientY:null" class="content" @contextmenu.self.prevent="if(screen==='home'){screen='settings';settingsPage='Home screen'}">
+      <!-- Screen: screen==='home' -->
+      <template x-if="screen==='home'">
+        <div>
+          <div class="greeting" x-show="prefs.greeting" x-text="'Hello '+day">
+          </div>
+          <div class="clockline">
+            <div class="clock" x-show="prefs.showClock!==false" x-text="time">
+            </div>
+            <button @click="screen='settings'" aria-label="Weather settings" class="weather" x-show="prefs.weather"><span class="weather-icon" x-text="weatherIcon"></span><span x-text="weatherTemp"></span><small x-text="weatherLabel"></small></button>
+          </div>
+          <div class="date" x-show="prefs.date" x-text="date">
+          </div>
+          <div class="reconnect-message" x-show="prefs.showMessage!==false">
+            <span>BE HERE · BE PRESENT</span>
+            <p>
+              Live simply. Learn deeply. Tread lightly.
+            </p>
+          </div>
+          <div class="mt-8 reconnect-favorites">
+            <template :key="app.name" x-for="app in (favorites)">
+              <button @click="open(app)" @contextmenu.prevent="editApp(app)" @pointercancel="cancelHold()" @pointerdown="beginHold($event,app)" @pointermove="moveHold($event)" @pointerup="cancelHold()" class="app"><span class="symbol" x-show="prefs.icons"><img :src="app.image||null" @error="$el.style.display='none'" alt="" x-show="app.image"/><span x-html="appIcon(app)" x-show="!app.image"></span></span><span x-text="app.name"></span></button>
+            </template>
+          </div>
+          <div class="ambient-mini" x-show="prefs.showMusic!==false && !playingName">
+            <button @click="openMedia()" class="ambient-label"><i class="fa-solid fa-headphones"></i><span><strong>Listen</strong><small>Music, podcasts & more</small></span></button><button @click="toggleMusic()" aria-label="Play audio" class="plain-icon"><i :class="musicPlaying?'fa-solid fa-pause':'fa-solid fa-play'"></i></button>
+          </div>
+          <div class="reconnect-collections" x-show="prefs.showCollections!==false">
+            <template x-for="n in ['Mindfulness','Sustainable living','Compassionate living','Self-reliance','Nature','Wisdom &amp; learning','Games']">
+              <button @click="showCollection(n)" x-text="n"></button>
+            </template>
+          </div>
+        </div>
+      </template>
+      <!-- Screen: screen==='apps' -->
+      <template x-if="screen==='apps'">
+        <div>
+          <div class="drawer-search">
+            <div class="clean-search">
+              <svg aria-hidden="true" fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24" width="22"><path d="m21 21-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"></path></svg><input aria-label="Find an app" placeholder="Find an app" x-model="query"/><button @click="query=''" aria-label="Clear search" x-show="query"><svg aria-hidden="true" fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24" width="22"><path d="m6 6 12 12M18 6 6 18"></path></svg></button><button @click="editApp(null)" aria-label="Add website"><svg aria-hidden="true" fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24" width="22"><path d="M12 5v14M5 12h14"></path></svg></button>
+            </div>
+          </div>
+          <div class="view-switch">
+            <template x-for="v in ['Alphabetical','Folders','Grid']">
+              <button :class="{chosen:prefs.appView===v}" @click="prefs.appView=v;active='All';save()" x-text="v"></button>
+            </template>
+          </div>
+          <div class="drawer-results" x-ref="drawerResults" x-effect="active;query;prefs.appView;$el.scrollTop=0;$el.closest('.content').scrollTop=0">
+            <div class="letter" x-text="query?'Search':active==='All'?'All apps':active">
+            </div>
+            <div x-show="prefs.appView==='Folders'">
+              <div class="folder-grid compact-folders">
+                <template :key="v" x-for="v in folderNames">
+                  <button :class="{chosen:active===v}" @click="active=v"><i class="fa-solid fa-folder"></i><span x-text="v"></span><small x-text="apps.filter(a=&gt;appCategory(a)===v).length"></small></button>
+                </template>
+                <button @click="createFolder()" aria-label="New folder"><i class="fa-solid fa-folder-plus"></i><span>New folder</span></button>
+              </div>
+              <button @click="active='All'" class="small-action">All apps</button><button @click="deleteFolder(active)" aria-label="Delete folder" class="small-action" x-show="customFolders.includes(active)"><i class="fa-solid fa-trash"></i></button>
+            </div>
+            <div :class="{'launcher-grid':prefs.appView==='Grid'}">
+              <template :key="app.name" x-for="app in visible">
+                <button @click="open(app)" @contextmenu.prevent="editApp(app)" @pointercancel="cancelHold()" @pointerdown="beginHold($event,app)" @pointermove="moveHold($event)" @pointerup="cancelHold()" class="app"><span class="symbol" x-show="prefs.icons"><img :src="app.image||null" @error="$el.style.display='none'" alt="" x-show="app.image"/><span x-html="appIcon(app)" x-show="!app.image"></span></span><span x-text="app.name"></span></button>
+              </template>
+            </div>
+            <p class="opacity-50" x-show="!visible.length">
+              No apps found
+            </p>
+          </div>
+        </div>
+      </template>
+      <!-- Screen: screen==='settings' -->
+      <template x-if="screen==='settings'">
+        <div>
+          <div class="v4-head">
+            <button @click="settingsPage?(settingsPage='', $el.closest('.content').scrollTop=0):screen='home'" aria-label="Back"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+            <h1 x-text="settingsPage==='Home screen'?'Layout':settingsPage||'Settings'">
+            </h1>
+          </div>
+          <div class="v4-menu" x-show="!settingsPage">
+            <button @click="settingsPage='Appearance';$el.closest('.content').scrollTop=0"><i class="fa-solid fa-circle-half-stroke"></i><span><b>Appearance</b><small></small></span><i class="fa-solid fa-chevron-right"></i></button><button @click="settingsPage='Home screen';$el.closest('.content').scrollTop=0"><i class="fa-solid fa-house"></i><span><b>Layout</b><small></small></span><i class="fa-solid fa-chevron-right"></i></button><button @click="settingsPage='Applications';$el.closest('.content').scrollTop=0"><i class="fa-solid fa-layer-group"></i><span><b>Applications</b><small></small></span><i class="fa-solid fa-chevron-right"></i></button><button @click="settingsPage='Weather';$el.closest('.content').scrollTop=0"><i class="fa-solid fa-cloud-sun"></i><span><b>Weather</b><small></small></span><i class="fa-solid fa-chevron-right"></i></button>
+          </div>
+          <!-- Unified wallpaper and appearance settings -->
+          <div class="v4-settings-page appearance-studio" x-show="settingsPage==='Appearance'">
+            <div class="appearance-preview-wrap">
+              <div class="appearance-preview" :class="['preview-wall-'+wall,'preview-material-'+prefs.material,'preview-layout-'+prefs.layout,wallTextLight?'preview-white':'preview-black',previewWide?'preview-wide':'',prefs.appsSide==='left'?'preview-left':'']" :style="{'--preview-image':wallpaperCSS,'--preview-position':prefs.posX+'% '+prefs.posY+'%','--preview-zoom':prefs.zoom/100,'--preview-solid':prefs.solid}" @pointerdown="if(prefs.custom){$el.setPointerCapture($event.pointerId);frameStart($event)}" @pointermove="frameMove($event)" @pointerup="frameEnd()" @pointercancel="frameEnd()">
+                <div class="preview-photo" x-show="prefs.custom">
+                </div>
+                <div class="preview-surface" aria-hidden="true"></div>
+                <div class="preview-status">
+                  <span x-text="time"></span><span x-text="weatherIcon+' '+weatherTemp"></span>
+                </div>
+                <div class="preview-body">
+                  <div>
+                    <small x-text="'Hello '+day"></small><strong x-text="time"></strong><small x-text="date"></small>
+                  </div>
+                  <div class="preview-apps">
+                    <template x-for="app in favorites.slice(0,5)" :key="app.id">
+                      <span><i x-html="appIcon(app)"></i><small x-text="app.name"></small></span>
+                    </template>
+                  </div>
+                </div>
+              </div>
+              <div class="preview-switch">
+                <button @click="previewWide=false" :class="{chosen:!previewWide}" aria-label="Phone preview"><i class="fa-solid fa-mobile-screen"></i> Phone</button><button @click="previewWide=true" :class="{chosen:previewWide}" aria-label="Desktop preview"><i class="fa-solid fa-desktop"></i> Desktop</button>
+              </div>
+            </div>
+            <h2>
+              Wallpaper
+            </h2>
+            <div class="studio-walls">
+              <label class="studio-upload"><i class="fa-solid fa-image"></i><span>My photo</span><input @change="wallpaper($event)" accept="image/*" type="file"></label>
+              <template x-for="w in ['bokeh','flow','earth','cosmos','forest','water','solid']">
+                <button :class="['preview-wall-'+w,{chosen:wall===w&&!prefs.custom}]" @click="wall=w;prefs.custom='';prefs.overlay=false;save()"><span x-text="w"></span></button>
+              </template>
+            </div>
+            <p class="hint" x-text="wallError">
+            </p>
+            <label class="setting" x-show="wall==='solid'&&!prefs.custom">Solid color<input type="color" x-model="prefs.solid" @input="save()"></label>
+            <div x-show="prefs.custom" class="frame-controls">
+              <small>Drag the preview to reposition your photo</small><label>Zoom <input type="range" min="100" max="250" x-model.number="prefs.zoom" @input="save()"></label><button @click="prefs.zoom=100;prefs.posX=prefs.posY=50;save()">Reset framing</button>
+            </div>
+            <details>
+              <summary>Find a photo online</summary>
+              <div class="wall-search">
+                <div class="filterchips">
+                  <template x-for="src in ['Openverse','Wikimedia Commons']">
+                    <button :class="{chosen:wallSource===src}" @click="wallSource=src;clearWalls(false);if(wallQuery.trim())findWalls()" x-text="src"></button>
+                  </template>
+                </div>
+                <div class="filterchips">
+                  <a href="https://openverse.org/" rel="noopener" target="_blank">Browse Openverse</a><a href="https://www.pexels.com/" rel="noopener" target="_blank">Browse Pexels (external)</a>
+                </div>
+                <form @submit.prevent="findWalls()" class="unified-search">
+                  <input @input="clearWalls(false)" class="search" placeholder="Find wallpapers" x-model="wallQuery"/><button @click="clearWalls()" aria-label="Clear search" type="button" x-show="wallQuery"><i class="fa-solid fa-xmark"></i></button><button aria-label="Search" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
+                </form>
+                <p class="hint" x-text="wallStatus">
+                </p>
+                <div @scroll.passive="if($el.scrollTop+$el.clientHeight&gt;=$el.scrollHeight-80&amp;&amp;wallMore&amp;&amp;!wallBusy)findWalls(true)" class="wall-scroll">
+                  <div class="wall-grid">
+                    <template :key="w.id" x-for="w in wallResults">
+                      <div>
+                        <button :aria-label="w.title" @click="setWall(w.url)"><img :src="w.thumbnail||w.url" alt="" loading="lazy"/></button><a :href="w.foreign_landing_url" rel="noopener" target="_blank" x-text="(w.creator||'Source')+' · '+w.license"></a>
+                      </div>
+                    </template>
+                  </div>
+                  <button :disabled="wallBusy" @click="findWalls(true)" class="action" type="button" x-show="wallMore">Load more</button>
+                </div>
+                <a :href="'https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&amp;search='+encodeURIComponent(wallQuery)" rel="noopener" target="_blank" x-show="wallQuery">Browse Wikimedia Commons ↗</a>
+              </div>
+            </details>
+            <div class="appearance-material">
+              <h2>
+                Surface material
+              </h2>
+              <div class="material-options">
+                <template x-for="m in ['full-glass','floating-glass','full-frosted','floating-frosted','full-solid','floating-solid']" :key="m">
+                  <button @click="prefs.material=m;prefs.edgeToEdge=m.startsWith('full-');save()" :aria-pressed="prefs.material===m" :class="{chosen:prefs.material===m}"><span class="material-sample" :class="m"></span><span x-text="m.replace('-',' ')"></span></button>
+                </template>
+              </div>
+            </div>
+            <div class="adaptive-note">
+              <i class="fa-solid fa-circle-half-stroke"></i>
+              <div>
+                <b>Adaptive appearance</b><small>Colors adjust to your wallpaper automatically.</small>
+              </div>
+              <span>✓</span>
+            </div>
+            <button class="studio-done" @click="prefs.mode='adaptive';save();screen='home';settingsPage=''">Done</button>
+          </div>
+          <div class="v4-settings-page" x-show="settingsPage==='Home screen'">
+            <p class="hint">
+              Portrait layout · phones and tablets. Your apps and wallpaper stay yours.
+            </p>
+            <div class="preset-grid">
+              <template x-for="preset in layoutPresets" :key="preset.id">
+                <button class="preset-card" :aria-pressed="prefs.layout===preset.id" :class="{chosen:prefs.layout===preset.id}" @click="applyLayout(preset.id)">
+                  <div class="preset-preview" :class="preset.id">
+                    <div class="mini-glance">
+                      <small x-show="true" x-text="'Hello '+day"></small><strong x-text="time"></strong><small x-text="weatherIcon+' '+weatherTemp"></small>
+                    </div>
+                    <div class="mini-apps">
+                      <template x-for="app in favorites.slice(0,preset.id==='focus'?4:6)">
+                        <span><i x-html="appIcon(app)"></i><small x-text="app.name"></small></span>
+                      </template>
+                    </div>
+                  </div>
+                  <strong x-text="preset.name"></strong><small x-text="preset.desc"></small></button>
+              </template>
+            </div>
+            <h2 class="settings-subhead">
+              Landscape layout
+            </h2>
+            <div class="preset-grid desktop-options">
+              <template x-for="d in ['right','left']">
+                <button class="preset-card" :class="{chosen:prefs.desktopLayout===d}" :aria-pressed="prefs.desktopLayout===d" @click="prefs.desktopLayout=d;prefs.appsSide=d;save()">
+                  <div class="desktop-sample" :class="d">
+                    <b x-text="time"></b><span class="desktop-mini-apps">
+                      <template x-for="app in favorites.slice(0,4)">
+                        <span><i x-html="appIcon(app)"></i><small x-text="app.name"></small></span>
+                      </template>
+                    </span>
+                  </div>
+                  <span x-text="({right:'Apps on right',left:'Apps on left',centered:'Centered',classic:'Classic'})[d]"></span></button>
+              </template>
+            </div>
+            <label class="setting">24-hour clock <span class="switch"><input type="checkbox" x-model="prefs.hour24" @change="tick();save()"><span class="switch-track"></span></span></label>
+          </div>
+          <div class="v4-settings-page" x-show="settingsPage==='Applications'">
+            <label class="setting"><span>App icons</span><span class="switch"><input @change="save()" type="checkbox" x-model="prefs.icons"><span class="switch-track"></span></input></span></label>
+            <div class="setting-group favorites-group">
+              <h2>
+                Apps &amp; favorites
+              </h2>
+              <button @click="screen='store'" class="action">＋ Browse Boost Store</button>
+              <div class="filterchips">
+                <button :class="{chosen:manageTab==='Favorites'}" @click="manageTab='Favorites'">Favorites</button><button :class="{chosen:manageTab==='Installed'}" @click="manageTab='Installed'">Installed apps</button>
+              </div>
+              <div x-show="manageTab==='Favorites'">
+                <p class="hint mt-4">
+                  Drag to reorder
+                </p>
+                <template :key="n" x-for="n in fav">
+                  <div :data-favorite="n" class="manage-row">
+                    <button @keydown.down.prevent="moveFavorite(n,1)" @keydown.up.prevent="moveFavorite(n,-1)" @pointercancel="dragFav=null;dragPointer=null" @pointerdown.prevent="$el.setPointerCapture($event.pointerId);dragFav=n;dragPointer=$event.pointerId" @pointermove="dragFavorite($event)" @pointerup="finishFavorite($event)" aria-label="Drag to reorder; use up and down arrow keys" class="drag-grip">⠿</button><span class="symbol" x-html="appIcon(apps.find(a=&gt;a.name===n)||{name:n})"></span><span x-text="n"></span><button @click="editApp(apps.find(a=&gt;a.name===n))" aria-label="Edit favorite" title="Edit application"><svg aria-hidden="true" fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24" width="22"><path d="m4 20 4-1 12-12-3-3L5 16Z"></path></svg></button><button class="favorite-star" @click="toggle(n)" :aria-label="'Remove '+n+' from favorites'" title="Remove from favorites">★</button>
+                  </div>
+                </template>
+              </div>
+              <div x-show="manageTab==='Installed'">
+                <p class="hint mt-4">
+                  All apps
+                </p>
+                <template :key="app.name" x-for="app in [...apps].sort((a,b)=&gt;a.name.localeCompare(b.name))">
+                  <div class="manage-row">
+                    <span class="symbol" x-html="appIcon(app)"></span><span x-text="app.name"></span><button :aria-label="'Toggle favorite '+app.name" @click="toggle(app.name)" x-text="fav.includes(app.name)?'★':'☆'"></button><button :aria-label="'Edit '+app.name" @click="editApp(app)">✎</button>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+          <div class="v4-settings-page" x-show="settingsPage==='Weather'">
+            <div class="setting-group">
+              <h2>
+                <svg aria-hidden="true" class="ui-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24"><path d="M4 16a4 4 0 0 1 4-4 6 6 0 0 1 11 2 3 3 0 0 1-1 6H7a4 4 0 0 1-3-4Z M7 3v3 M2 8h3 M3 4l2 2"></path></svg>Weather
+              </h2>
+              <label class="setting"><span>Show weather</span><span class="switch"><input @change="save();if(prefs.weather)refreshWeather()" type="checkbox" x-model="prefs.weather"><span class="switch-track"></span></input></span></label><label class="setting">Temperature<select @change="save();refreshWeather()" x-model="prefs.unit"><option value="fahrenheit">°F</option><option value="celsius">°C</option></select></label>
+              <form @submit.prevent="findCity()" class="flex gap-2">
+                <div class="unified-search">
+                  <input class="search" placeholder="City name" x-model="cityQuery"><button @click="cityQuery='';places=[]" aria-label="Clear search" type="button" x-show="cityQuery"><i class="fa-solid fa-xmark"></i></button><button @click="findCity()" aria-label="Search" type="button"><i class="fa-solid fa-magnifying-glass"></i></button></input>
+                </div>
+                <button class="small-action">Find</button>
+              </form>
+              <template :key="place.id" x-for="place in places">
+                <button @click="setPlace(place)" class="app" x-text="[place.name,place.admin1,place.country].filter(Boolean).join(', ')"></button>
+              </template>
+              <div class="location-card">
+                <svg aria-hidden="true" class="ui-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2"></circle></svg>
+                <div>
+                  <small>Current location</small><strong x-text="prefs.place?.name"></strong>
+                </div>
+                <button @click="refreshWeather()" class="small-action">Refresh</button>
+              </div>
+              <button @click="locate()" class="small-action mt-3">Use my location</button> <button @click="setPlace({name:'Chicago, IL',latitude:41.8781,longitude:-87.6298})" class="small-action mt-3">Chicago</button>
+              <p class="text-xs opacity-70 mt-3" x-text="weatherStatus">
+              </p>
+            </div>
+          </div>
+        </div>
+      </template>
+      <!-- Screen: screen==='store' -->
+      <template x-if="screen==='store'">
+        <div class="market">
+          <div class="market-head">
+            <button @click="screen='home'" aria-label="Back" class="plain-icon"><svg aria-hidden="true" fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24" width="22"><path d="m15 18-6-6 6-6"></path></svg></button>
+            <h1>
+              Explore
+            </h1>
+            <button @click="editApp(null)" aria-label="Add website" class="plain-icon"><svg aria-hidden="true" fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24" width="22"><path d="M12 5v14M5 12h14"></path></svg></button>
+          </div>
+          <div class="clean-search">
+            <svg aria-hidden="true" fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24" width="22"><path d="m21 21-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"></path></svg><input aria-label="Search apps, tools and alternatives" placeholder="What would you like to do?" x-model="storeQuery"><button @click="storeQuery=''" aria-label="Clear search" x-show="storeQuery"><svg aria-hidden="true" fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24" width="22"><path d="m6 6 12 12M18 6 6 18"></path></svg></button></input>
+          </div>
+          <div class="purpose-grid" x-show="!storeQuery &amp;&amp; marketTab==='All'">
+            <template :key="g[0]" x-for="g in purposeGroups">
+              <button :class="{active:purpose===g[0]}" @click="purpose=purpose===g[0]?'':g[0]"><i :class="'fa-solid '+({'Mindfulness':'fa-spa','Nature':'fa-tree','Self-reliance':'fa-compass','Learning':'fa-book-open','Compassion':'fa-heart','Sustainability':'fa-seedling','Creativity':'fa-palette','Development':'fa-code'}[g[0]])"></i><span x-text="g[0]"></span></button>
+            </template>
+          </div>
+          <div class="market-tabs">
+            <template :key="v" x-for="v in ['All','Categories','Alternatives','My apps']">
+              <button :class="{'active':marketTab===v}" @click="purpose='';marketTab=v;marketCategory='All';marketAlternative='';storeQuery=''" x-text="v"></button>
+            </template>
+          </div>
+          <div class="market-chips" x-show="marketTab==='Categories' &amp;&amp; !storeQuery">
+            <template :key="v" x-for="v in ['All',...marketCategories]">
+              <button :class="{'active':marketCategory===v}" @click="marketCategory=v" x-text="v"></button>
+            </template>
+          </div>
+          <div class="market-chips" x-show="marketTab==='Alternatives' &amp;&amp; !storeQuery">
+            <template :key="g[0]" x-for="g in alternatives">
+              <button :class="{'active':marketAlternative===g[0]}" @click="marketAlternative=marketAlternative===g[0]?'':g[0]" x-text="g[0]"></button>
+            </template>
+          </div>
+          <div class="market-meta">
+            <span x-text="marketApps.length+' apps'"></span><button :class="{'active':marketNoAccount}" @click="marketNoAccount=!marketNoAccount">No account</button>
+          </div>
+          <template :key="a.id" x-for="a in marketApps">
+            <article class="market-row">
+              <button :aria-label="a.name" @click="detail=a" class="market-icon"><img :src="a.image||null" alt="" x-show="a.image"/><span x-html="appIcon(a)" x-show="!a.image"></span></button><button @click="detail=a" class="market-info"><strong x-text="a.name"></strong><small x-text="a.subcategory||a.category"></small><small x-text="a.account"></small></button><button @click="installed(a)?open(apps.find(x=&gt;x.id===a.id)):install(a)" class="market-get" x-text="installed(a)?'Open':'Get'"></button>
+            </article>
+          </template>
+          <p class="hint" x-show="!marketApps.length">
+            No matching web apps.
+          </p>
+        </div>
+      </template>
+      <!-- Screen: screen==='collection' -->
+      <template x-if="screen==='collection'">
+        <div class="collection-page">
+          <div class="market-head">
+            <button @click="screen='home'" aria-label="Back"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+            <h1 x-text="collection">
+            </h1>
+          </div>
+          <p x-show="!collectionApps.length">
+            No installed apps in this collection yet.
+          </p>
+          <template :key="a.id" x-for="a in collectionApps">
+            <button @click="open(a)" class="app"><span class="symbol" x-html="appIcon(a)"></span><span x-text="a.name"></span></button>
+          </template>
+        </div>
+      </template>
+      <!-- Screen: screen==='music' -->
+      <template x-if="screen==='music'">
+        <div class="v4-music">
+          <div class="v4-head">
+            <button @click="screen='home'" aria-label="Back"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+            <h1>
+              Listen
+            </h1>
+            <button @click="musicAddOpen=!musicAddOpen" aria-label="Add audio"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
+          <form @submit.prevent="searchAudio()" class="unified-search">
+            <input @input="audioSeq++;audioResults=[];audioStatus=''" aria-label="Search audio" placeholder="Find music, sounds or podcasts" x-model="mediaQuery"/><button @click="mediaQuery='';audioSeq++;audioResults=[];audioStatus=''" aria-label="Clear search" type="button" x-show="mediaQuery">×</button><button aria-label="Search" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
+          </form>
+          <div class="filterchips">
+            <template x-for="src in ['Archive','Podcasts','Audiobooks','Radio']">
+              <button :class="{chosen:audioSource===src}" @click="audioSource=src;if(mediaQuery.trim())searchAudio()" x-text="src==='Archive'?'Music':src"></button>
+            </template>
+          </div>
+          <p class="hint" role="status" x-text="audioStatus">
+          </p>
+          <template :key="m.url" x-for="m in audioResults">
+            <div class="listen-row">
+              <button @click="playMedia(m)" aria-label="Play" class="listen-art"><img :src="m.art||null" @error="m.art=''" alt="" loading="lazy" x-show="m.art"/><i :class="'fa-solid '+(audioSource==='Podcasts'?'fa-microphone':audioSource==='Audiobooks'?'fa-book-open':audioSource==='Radio'?'fa-radio':'fa-music')" x-show="!m.art"></i></button><button @click="playMedia(m)" class="listen-info"><strong x-text="m.name"></strong><small x-text="[m.creator,m.duration].filter(Boolean).join(' · ')||audioSource"></small></button><button @click="playMedia(m)" aria-label="Play"><i class="fa-solid fa-play"></i></button><button :aria-label="savedMedia.some(x=&gt;x.url===m.url)?'Remove from library':'Save to library'" @click="favoriteMedia(m)" x-text="savedMedia.some(x=&gt;x.url===m.url)?'★':'☆'"></button><a :href="m.page||m.url" aria-label="Open source" rel="noopener" target="_blank">↗</a>
+            </div>
+          </template>
+          <details class="external-audio">
+            <summary>Search other websites</summary>
+            <div class="filterchips">
+              <template x-for="src in ['YouTube Music','YouTube','Vimeo','Archive','Miracle Sound']">
+                <button @click="mediaProvider=src;mediaSearch()" x-text="src"></button>
+              </template>
+            </div>
+          </details>
+          <form @submit.prevent="saveMedia();musicAddOpen=false" class="media-form" x-show="musicAddOpen">
+            <label class="action">Play local audio<input @change="localAudio($event)" accept="audio/*" class="local-audio" type="file"/></label><input placeholder="Name" x-model="mediaName"/><input placeholder="Audio or website URL" required="" x-model="mediaUrl"/><button class="market-get">Save</button>
+            <p x-text="mediaError">
+            </p>
+          </form>
+          <!-- Zen Immersive discovery homepage -->
+          <div class="zi-discover" x-show="listenTab==='Discover' && !audioStatus">
+            <div class="zi-hero">
+              <svg viewBox="0 0 600 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="ziSky" x2="0" y2="1"><stop stop-color="#b8c9ad"/><stop offset="1" stop-color="#547a70"/></lineargradient><g id="ziTree"><path d="M0 0-22 48h12l-23 35h66L10 48h12Z"/><path d="M-3 75h6v24h-6Z"/></g></defs><path fill="url(#ziSky)" d="M0 0h600v240H0z"/><circle cx="440" cy="55" r="29" fill="#e8dfb7" opacity=".8"/><path fill="#829b8c" d="m0 135 110-95 85 76 105-92 130 108 90-72 80 64v116H0Z"/><path fill="#50766b" d="m0 160 140-72 100 65 100-57 110 65 150-85v164H0Z"/><g fill="#294d43"><use href="#ziTree" x="35" y="85"/><use href="#ziTree" x="85" y="112"/><use href="#ziTree" x="550" y="90"/><use href="#ziTree" x="500" y="120"/></g><path fill="#335b51" d="M0 183q150-25 300 0t300 0v57H0Z"/><path stroke="#b0c8ae" opacity=".5" fill="none" d="M120 201h220m-70 15h190m-90-25h100"/></svg>
+              <div class="zi-hero-copy">
+                <div>
+                  <small>A MOMENT OF STILLNESS</small>
+                  <h2>
+                    Return to nature
+                  </h2>
+                  <span>Peaceful sounds for your evening</span>
+                </div>
+                <button @click="playMedia(musicPresets[0])" aria-label="Play ambient relaxation"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 12 7-12 7Z" fill="currentColor" stroke="none"/></svg></button>
+              </div>
+            </div>
+            <h2>
+              How are you feeling?
+            </h2>
+            <div class="zi-moods">
+              <button @click="audioSource='Archive';mediaQuery='meditation music';searchAudio()"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21C4 20 2 14 3 9c5 0 8 3 9 7 1-4 4-7 9-7 1 5-1 11-9 12ZM8 9l4-6 4 6"/></svg><span>Relax</span></button><button @click="audioSource='Archive';mediaQuery='instrumental ambient';searchAudio()"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>Focus</span></button><button @click="audioSource='Archive';mediaQuery='sleep ambient';searchAudio()"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg><span>Sleep</span></button><button @click="audioSource='Archive';mediaQuery='mindfulness';searchAudio()"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M5 14h14M8 10a4 4 0 0 1 8 0M12 2v2M3 8l2 2m14 0 2-2"/></svg><span>Reflect</span></button>
+            </div>
+            <h2>
+              Explore
+            </h2>
+            <div class="zi-explore">
+              <button @click="audioSource='Archive';mediaQuery='ambient music';searchAudio()"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 2 0 1 1-6 0 3 2 0 0 1 6 0Zm12-2a3 2 0 1 1-6 0 3 2 0 0 1 6 0Z"/></svg>Music</button><button @click="audioSource='Podcasts';mediaQuery='mindfulness';searchAudio()"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>Podcasts</button><button @click="audioSource='Audiobooks';mediaQuery='nature';searchAudio()"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6C8 3 4 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-2-1-6-1-10 2Zm0 0v15"/></svg>Audiobooks</button><button @click="audioSource='Radio';mediaQuery='ambient';searchAudio()"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="m5 7 14-5M7 12h5m-5 4h5"/><circle cx="17" cy="15" r="2"/></svg>Radio</button>
+            </div>
+            <div x-show="listenResume">
+              <h2>
+                Continue listening
+              </h2>
+              <button class="zi-resume" @click="resumeListen()"><img x-show="listenResume?.art" :src="listenResume?.art||null" alt=""><span><strong x-text="listenResume?.name"></strong><small x-text="audioStamp(listenResume?.time)+' played'"></small><progress :value="listenResume?.time||0" :max="listenResume?.duration||1"></progress></span><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 12 7-12 7Z"/></svg></button>
+            </div>
+            <h2>
+              Recommended listening
+            </h2>
+            <div class="zi-explore">
+              <template x-for="m in musicPresets" :key="m.url">
+                <button @click="playMedia(m)"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21C4 20 2 14 3 9c5 0 8 3 9 7 1-4 4-7 9-7 1 5-1 11-9 12ZM8 9l4-6 4 6"/></svg><span x-text="m.name"></span></button>
+              </template>
+            </div>
+            <p class="hint">
+              Preset recordings: Alexander Blu and The Miracle Sound · CC BY 4.0 · <a href="https://orangefreesounds.com/" target="_blank" rel="noopener">Source</a>
+            </p>
+          </div>
+          <div x-show="listenTab!=='Discover' && !audioStatus">
+            <h2 x-text="listenTab">
+            </h2>
+            <p class="hint" x-show="!savedMedia.length">
+              Save audio from search to find it here.
+            </p>
+            <template x-for="(m,i) in savedMedia" :key="m.url">
+              <div class="listen-row">
+                <button class="listen-art" @click="playMedia(m)"><img x-show="m.art" :src="m.art||null" alt=""><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 2 0 1 1-6 0 3 2 0 0 1 6 0Zm12-2a3 2 0 1 1-6 0 3 2 0 0 1 6 0Z"/></svg></button><button class="listen-info" @click="playMedia(m)"><strong x-text="m.name"></strong><small x-text="m.creator||'Saved audio'"></small></button><button @click="favoriteMedia(m)" aria-label="Remove saved audio"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20 4 12C-2 5 7 1 12 7c5-6 14-2 8 5Z"/></svg></button><a :href="m.page||m.url" target="_blank" rel="noopener" aria-label="Open source">↗</a>
+              </div>
+            </template>
+          </div>
+          <nav class="zi-nav" aria-label="Listen navigation">
+            <button :class="{active:listenTab==='Discover'}" @click="listenTab='Discover';mediaQuery='';audioStatus='';audioResults=[];audioSeq++"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 4-4 2 2-4Z"/></svg><span>Discover</span></button><button :class="{active:listenTab==='Library'}" @click="listenTab='Library';mediaQuery='';audioStatus='';audioResults=[];audioSeq++"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l6 15"/></svg><span>Library</span></button><button :class="{active:listenTab==='Favorites'}" @click="listenTab='Favorites';mediaQuery='';audioStatus='';audioResults=[];audioSeq++"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20 4 12C-2 5 7 1 12 7c5-6 14-2 8 5Z"/></svg><span>Favorites</span></button>
+          </nav>
+        </div>
+      </template>
+
+      <!-- Built-in camera: local preview and capture, without external navigation. -->
+      <template x-if="screen==='tool' &amp;&amp; tool==='camera'">
+        <div class="restored-camera-page">
+          <div class="camera-heading"><button @click="closeTool()" aria-label="Back">‹</button><strong>Camera</strong></div>
+          <div class="camera-ui restored-camera" x-show="true">
+ <div class="viewfinder">
+  <video autoplay="" id="boost-camera" muted="" playsinline="">
+  </video>
+  <button @click="startCamera()" aria-label="Enable camera" class="round-action" x-show="!cameraStream">
+   ◎
+  </button>
+  <span class="rec-label" x-show="recording">
+   ● REC
+  </span>
+ </div>
+ <div class="camera-modes">
+  <button :class="{'active-chip':cameraMode==='photo'}" @click="if(!recording)cameraMode='photo'">
+   Photo
+  </button>
+  <button :class="{'active-chip':cameraMode==='video'}" @click="if(!recording)cameraMode='video'">
+   Video
+  </button>
+ </div>
+ <div class="camera-controls">
+  <button :disabled="recording || !cameraStream" @click="flipCamera()" aria-label="Switch camera">
+   ⇄
+  </button>
+  <button :aria-label="cameraMode==='photo'?'Take photo':recording?'Stop recording':'Record video'" :class="{'video-shutter':cameraMode==='video','recording':recording}" :disabled="!cameraStream" @click="cameraMode==='photo'?capture():toggleRecord()" class="shutter">
+  </button>
+  <button :disabled="!cameraStream" @click="pictureInPicture()" aria-label="Browser picture in picture">
+   <svg fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewbox="0 0 24 24" width="22">
+    <rect height="16" rx="2" width="18" x="3" y="4">
+    </rect>
+    <rect height="6" rx="1" width="7" x="12" y="11">
+    </rect>
+   </svg>
+  </button>
+  <button @click="stopCamera()" aria-label="Stop camera preview">
+   ×
+  </button>
+ </div>
+ <p class="hint" x-text="error">
+ </p>
+</div>
+          <small class="camera-note" x-show="cameraMode==='video'">Video records without audio.</small>
+        </div>
+      </template>
+    </section>
+    <!-- Alphabet rail stays outside the scrolling application content. -->
+    <nav :class="{'rail-left':prefs.side==='left'}" @pointercancel="drag=false" @pointerdown.prevent="drag=true;$el.setPointerCapture($event.pointerId);pick($event)" @pointermove="if(drag)pick($event)" @pointerup="drag=false" aria-label="Alphabet navigation" class="rail" x-show="['home','apps'].includes(screen)&amp;&amp;prefs.appView==='Alphabetical'">
+        <template :key="l" x-for="(l,i) in letters">
+          <button :aria-label="l" :class="{'selected':screen==='apps'&amp;&amp;active===l}" @keydown.enter="choose(l)" @keydown.space.prevent="choose(l)" x-text="l"></button>
+        </template>
+      </nav>
+    <!-- Persistent audio player, shared across screens -->
+    <div class="persistent-player" x-cloak="" x-show="playingName">
+      <div class="player-top" :class="{expanded:playerExpanded}">
+        <button @click="playerExpanded=!playerExpanded" :aria-label="playerExpanded?'Collapse player':'Expand player'" ><span x-show="playerExpanded"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><span x-show="!playerExpanded"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></span></button>
+        <div class="now-art">
+          <img :src="currentMedia?.art||null" x-show="currentMedia?.art" @error="currentMedia.art=''" alt=""><i class="fa-solid fa-headphones" x-show="!currentMedia?.art"></i>
+        </div>
+        <div class="now-info">
+          <strong x-text="playingName"></strong><small x-text="currentMedia?.creator||'Listen'"></small>
+        </div>
+        <button x-show="!playerExpanded" @click="toggleMusic()" aria-label="Play or pause" ><span x-show="musicPlaying"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg></span><span x-show="!musicPlaying"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 11 7-11 7z"/></svg></span></button><a :href="playingUrl" aria-label="Open externally" rel="noopener" target="_blank"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a><button @click="stopMusic()" aria-label="Close"><svg class="zen-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+      <audio @ended="musicPlaying=false" @error="musicMessage='Audio unavailable. Try another preset or link.'" @pause="musicPlaying=false" @play="musicPlaying=true" controls="" x-ref="nativeMusic" @timeupdate="audioTime=$el.currentTime;audioDuration=Number.isFinite($el.duration)?$el.duration:0;rememberListen()" @loadedmetadata="audioDuration=Number.isFinite($el.duration)?$el.duration:0" x-show="false"></audio>
+      <div class="audio-progress" x-show="directAudio && playerExpanded">
+        <input aria-label="Playback position" type="range" min="0" :max="audioDuration||1" step="0.1" :value="audioTime" @input="$refs.nativeMusic.currentTime=Number($event.target.value)">
+        <div>
+          <span x-text="audioStamp(audioTime)"></span><span x-text="audioStamp(audioDuration)"></span>
+        </div>
+        <div class="audio-actions">
+          <button aria-label="Back 15 seconds" @click="$refs.nativeMusic.currentTime=Math.max(0,audioTime-15)"><i class="fa-solid fa-rotate-left"></i> 15</button><button aria-label="Play or pause" @click="toggleMusic()"><i :class="musicPlaying?'fa-solid fa-pause':'fa-solid fa-play'"></i></button><button aria-label="Forward 15 seconds" @click="$refs.nativeMusic.currentTime=Math.min(audioDuration||Infinity,audioTime+15)">15 <i class="fa-solid fa-rotate-right"></i></button>
+        </div>
+      </div>
+      <div class="player-options" x-show="directAudio && playerExpanded">
+        <button class="player-favorite" x-show="currentMedia" @click="favoriteMedia(currentMedia)" aria-label="Save current audio"><i :class="savedMedia.some(x=>x.url===currentMedia?.url)?'fa-solid fa-heart':'fa-regular fa-heart'"></i></button><label>Speed <select @change="$refs.nativeMusic.playbackRate=Number($event.target.value)"><option value="1">1×</option><option value="0.75">0.75×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><label>Sleep <select @change="sleepAudio(Number($event.target.value))"><option value="0">Off</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label>
+      </div>
+      <small x-text="musicMessage"></small>
+    </div>
+    <footer class="flex justify-between items-center">
+      <button @click="screen='store';detail=null" aria-label="Boost Store">▣</button><button @click="screen=screen==='home'?'apps':'home';active='All';query=''" aria-label="Toggle apps" class="handle"></button><button @click="screen='apps';active='All';query='';$nextTick(()=&gt;document.querySelector('.drawer-search input')?.focus())" aria-label="Search">⌕</button>
+    </footer>
+  </div>
+  <!-- Application details and editor dialogs -->
+  <div @click.self="detail=null" class="overlay editor-overlay" x-show="detail">
+    <!-- Screen: detail -->
+    <template x-if="detail">
+      <div class="sheet editor-sheet">
+        <button @click="detail=null" class="icon-button">×</button>
+        <div class="icon-preview" x-text="detail.icon">
+        </div>
+        <h2 class="text-2xl" x-text="detail.name">
+        </h2>
+        <p x-text="detail.category+' · '+detail.developer">
+        </p>
+        <p class="hint" x-text="detail.description">
+        </p>
+        <p class="hint" x-text="'License: '+detail.license">
+        </p>
+        <div class="filterchips">
+          <span x-text="detail.account||'Account unknown'"></span><span x-text="detail.availability||'Availability unknown'"></span><span x-text="detail.platform||'Platform unknown'"></span>
+        </div>
+        <a :href="detail.url" class="action" rel="noopener" target="_blank" x-show="!detail.url.startsWith('boost:')">Official app / website ↗</a><a :href="detail.source" class="action" rel="noopener" target="_blank" x-show="detail.source">View source code ↗</a><button @click="installed(detail)?open(apps.find(x=&gt;x.id===detail.id)):install(detail)" class="action primary" x-text="installed(detail)?'Open app':'Add to Boost OS'"></button>
+      </div>
+    </template>
+  </div>
+  <!-- Application details and editor dialogs -->
+  <div @click.self="editor=null" class="overlay editor-overlay" x-show="editor" x-transition="">
+    <!-- Screen: editor -->
+    <template x-if="editor">
+      <form @submit.prevent="commit()" class="sheet editor-sheet">
+        <div class="settings-heading">
+          <button @click="editor=null" aria-label="Close" class="icon-button" type="button">×</button>
+          <h2 x-text="editor.old?'Edit app':'New app'">
+          </h2>
+        </div>
+        <div class="icon-preview">
+          <img :src="editor.image||null" alt="" x-show="editor.image"><span x-show="!editor.image" x-text="editor.icon"></span></img>
+        </div>
+        <label class="field">App name<input class="search" placeholder="My app" required="" x-model="editor.name"/></label><label class="field">Launch app<input class="search" list="boost-launch-urls" placeholder="https://example.com" x-model="editor.url"><datalist id="boost-launch-urls">
+            <template :key="a.id" x-for="a in catalog">
+              <option :value="a.url" x-text="a.name"></option>
+            </template>
+          </datalist></input></label><label class="field">Folder<select class="search" x-model="editor.folder"><option value="">Automatic</option>
+            <template x-for="f in folderNames">
+              <option :value="f" x-text="f"></option>
+            </template>
+          </select></label><label class="field">Icon image URL<input class="search" placeholder="https://example.com/icon.png" x-model="editor.image"/></label>
+        <div class="flex gap-2 flex-wrap">
+          <button @click="favicon()" class="small-action" type="button">Use website icon</button><label class="small-action upload-row">Upload icon<input @change="uploadIcon($event)" accept="image/*" type="file"/></label>
+        </div>
+        <div class="icon-grid">
+          <template :key="i" x-for="i in icons">
+            <button :class="{'chosen':editor.icon===i&amp;&amp;!editor.image}" @click="editor.icon=i;editor.image=''" type="button" x-text="i"></button>
+          </template>
+        </div>
+        <button @click="toggle(editor.old)" class="action" type="button" x-show="editor.old" x-text="fav.includes(editor.old)?'Unpin from home':'Pin to home'"></button>
+        <p class="text-sm text-red-300" role="alert" x-text="error">
+        </p>
+        <button class="action primary" type="submit">Save app</button><button @click="removeApp()" class="action danger" type="button" x-show="editor.old">Remove app</button>
+      </form>
+    </template>
+  </div>
+  <p class="storage-error" x-show="error&amp;&amp;!editor" x-text="error">
+  </p>
+</main>
